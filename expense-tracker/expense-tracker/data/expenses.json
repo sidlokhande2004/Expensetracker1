@@ -1,0 +1,13 @@
+[ {
+  "id" : "1a2bcc46-527c-4903-98d3-890f0244488b",
+  "title" : "bus",
+  "amount" : 50.00,
+  "category" : "Travel",
+  "date" : "2026-12-08"
+}, {
+  "id" : "51c3901a-be6e-4e5a-874d-5c3bd0a3257c",
+  "title" : "dinner",
+  "amount" : 150.00,
+  "category" : "Food",
+  "date" : "2026-12-08"
+} ]

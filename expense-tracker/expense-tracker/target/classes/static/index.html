@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expense Tracker — Smart INR Analytics</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+          darkMode: 'class',
+          theme: {
+            extend: {
+              fontFamily: {
+                sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+              },
+              colors: {
+                brand: {
+                  50: '#eef4ff',
+                  100: '#d9e6ff',
+                  500: '#3b6df6',
+                  600: '#2f5bea',
+                  700: '#2347c9',
+                }
+              }
+            }
+          }
+        };
+    </script>
+
+    <style>
+        /* Custom micro-animations & utilities */
+        @keyframes rowEnter {
+          0% {
+            opacity: 0;
+            transform: translateY(10px) scale(0.99);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+          }
+        }
+
+        @keyframes rowExit {
+          0% {
+            opacity: 1;
+            transform: translateX(0);
+          }
+          100% {
+            opacity: 0;
+            transform: translateX(24px);
+          }
+        }
+
+        @keyframes toastSlideIn {
+          0% {
+            opacity: 0;
+            transform: translateY(16px) scale(0.95);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+          }
+        }
+
+        .animate-row-enter {
+          animation: rowEnter 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        .animate-row-exit {
+          animation: rowExit 0.25s ease-in forwards;
+          pointer-events: none;
+        }
+
+        .animate-toast {
+          animation: toastSlideIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Smooth SVG donut ring transition */
+        .donut-segment {
+          transition: stroke-dasharray 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+                      stroke-dashoffset 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* Tabular numbers for currency alignment */
+        .tabular-nums {
+          font-variant-numeric: tabular-nums;
+        }
+
+        /* Custom subtle scrollbar */
+        ::-webkit-scrollbar {
+          width: 6px;
+          height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+          background: rgba(148, 163, 184, 0.4);
+          border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+          background: rgba(148, 163, 184, 0.6);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-300 antialiased selection:bg-brand-500 selection:text-white">
+
+<!-- Decorative Top Gradient Header Backdrop -->
+<div class="relative overflow-hidden bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950 text-white pb-24 pt-8 border-b border-white/10">
+    <!-- Ambient Glow Blobs -->
+    <div class="pointer-events-none absolute -top-24 -left-24 w-80 h-80 rounded-full bg-brand-500/20 blur-3xl"></div>
+    <div class="pointer-events-none absolute top-10 right-0 w-96 h-96 rounded-full bg-emerald-500/10 blur-3xl"></div>
+
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 relative z-10">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+            <!-- Brand & Title -->
+            <div class="flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-brand-600 to-indigo-400 flex items-center justify-center shadow-lg shadow-brand-600/30 ring-1 ring-white/20">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2.5">
+                        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">Expense Tracker</h1>
+                        <!-- Connection Mode Pill -->
+                        <span id="connection-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-white/10 text-slate-200 border border-white/15 backdrop-blur-sm" title="API Connection Status">
+                <span id="connection-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                <span id="connection-text">Connecting...</span>
+              </span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-300 mt-0.5">Track daily spending, visualize categories, and stay on budget in INR.</p>
+                </div>
+            </div>
+
+            <!-- Top Right Controls: Export CSV + Theme Toggle -->
+            <div class="flex items-center gap-2.5">
+                <button type="button" id="export-csv-btn" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white/10 hover:bg-white/20 text-white border border-white/15 transition-all active:scale-95" title="Download visible expenses as CSV">
+                    <svg class="w-4 h-4 text-emerald-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                    </svg>
+                    <span>Export CSV</span>
+                </button>
+
+                <button type="button" id="theme-toggle" aria-label="Toggle dark mode" class="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 transition-all active:scale-95" title="Switch Theme">
+                    <!-- Sun Icon (shown in dark mode) -->
+                    <svg id="icon-sun" class="w-4 h-4 hidden text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" />
+                    </svg>
+                    <!-- Moon Icon (shown in light mode) -->
+                    <svg id="icon-moon" class="w-4 h-4 text-indigo-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Main Content Container Overlapping Header -->
+<main class="max-w-5xl mx-auto px-4 sm:px-6 -mt-16 pb-16 relative z-20 space-y-6">
+
+    <!-- 1. KPI Summary Cards Grid -->
+    <section aria-label="Expense Summary Metrics" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Total Spent Card -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
+            <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            Total (<span id="total-label">All</span>)
+          </span>
+                <span class="w-8 h-8 rounded-xl bg-brand-50 dark:bg-brand-500/15 text-brand-600 dark:text-brand-400 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 0 0-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 0 1-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 0 0 3 15h-.75M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm3 0h.008v.008H18V10.5Zm-12 0h.008v.008H6V10.5Z" />
+            </svg>
+          </span>
+            </div>
+            <div class="mt-3 flex items-baseline gap-1">
+                <strong id="total" class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tabular-nums tracking-tight">₹0.00</strong>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Filtered total expenditure</p>
+        </div>
+
+        <!-- Transactions Count Card -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Transactions</span>
+                <span class="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 0 0 2.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 0 0-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 13.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25Z" />
+            </svg>
+          </span>
+            </div>
+            <div class="mt-3">
+                <span id="kpi-count" class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tabular-nums">0</span>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Entries in current view</p>
+        </div>
+
+        <!-- Average Expense Card -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Avg. Expense</span>
+                <span class="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z" />
+            </svg>
+          </span>
+            </div>
+            <div class="mt-3">
+                <span id="kpi-avg" class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tabular-nums">₹0.00</span>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Per transaction average</p>
+        </div>
+
+        <!-- Top Category Card -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Top Category</span>
+                <span class="w-8 h-8 rounded-xl bg-purple-50 dark:bg-purple-500/15 text-purple-600 dark:text-purple-400 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6a7.5 7.5 0 1 0 7.5 7.5h-7.5V6Z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5H21A7.5 7.5 0 0 0 13.5 3v7.5Z" />
+            </svg>
+          </span>
+            </div>
+            <div class="mt-3 flex items-center gap-2">
+                <span id="kpi-top-cat" class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white truncate">—</span>
+            </div>
+            <p id="kpi-top-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Highest share of spend</p>
+        </div>
+    </section>
+
+    <!-- 2. Add Expense Form + Visual Category Breakdown Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left: Add Expense Card (7 cols) -->
+        <section class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+            <div>
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-brand-600"></span>
+                            Add New Expense
+                        </h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Log a transaction or tap a quick-fill preset below.</p>
+                    </div>
+                </div>
+
+                <!-- Quick-Fill Presets -->
+                <div class="flex flex-wrap items-center gap-2 mb-5">
+                    <span class="text-xs font-medium text-slate-400 dark:text-slate-500 mr-0.5">Quick fill:</span>
+                    <button type="button" data-preset-title="Morning Coffee" data-preset-amount="150" data-preset-cat="Food"
+                            class="preset-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-orange-50 text-orange-700 hover:bg-orange-100 dark:bg-orange-500/10 dark:text-orange-300 dark:hover:bg-orange-500/20 border border-orange-200/60 dark:border-orange-500/20 transition-all active:scale-95">
+                        <span>☕</span> Coffee ₹150
+                    </button>
+                    <button type="button" data-preset-title="Lunch" data-preset-amount="350" data-preset-cat="Food"
+                            class="preset-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-orange-50 text-orange-700 hover:bg-orange-100 dark:bg-orange-500/10 dark:text-orange-300 dark:hover:bg-orange-500/20 border border-orange-200/60 dark:border-orange-500/20 transition-all active:scale-95">
+                        <span>🍱</span> Lunch ₹350
+                    </button>
+                    <button type="button" data-preset-title="City Cab" data-preset-amount="250" data-preset-cat="Travel"
+                            class="preset-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-50 text-sky-700 hover:bg-sky-100 dark:bg-sky-500/10 dark:text-sky-300 dark:hover:bg-sky-500/20 border border-sky-200/60 dark:border-sky-500/20 transition-all active:scale-95">
+                        <span>🚕</span> Cab ₹250
+                    </button>
+                    <button type="button" data-preset-title="Office Supplies" data-preset-amount="499" data-preset-cat="Other"
+                            class="preset-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-purple-50 text-purple-700 hover:bg-purple-100 dark:bg-purple-500/10 dark:text-purple-300 dark:hover:bg-purple-500/20 border border-purple-200/60 dark:border-purple-500/20 transition-all active:scale-95">
+                        <span>✨</span> Supplies ₹499
+                    </button>
+                </div>
+
+                <!-- Form -->
+                <form id="expense-form" novalidate class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <label class="flex flex-col gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        <span>Title</span>
+                        <input id="title" name="title" type="text" maxlength="100" placeholder="e.g. Lunch at Bistro" autocomplete="off"
+                               class="w-full px-3.5 py-2.5 rounded-xl text-sm font-normal bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all">
+                    </label>
+
+                    <label class="flex flex-col gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        <span>Amount (INR)</span>
+                        <div class="relative">
+                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm">₹</span>
+                            <input id="amount" name="amount" type="text" inputmode="decimal" placeholder="100.50" autocomplete="off"
+                                   class="w-full pl-8 pr-3.5 py-2.5 rounded-xl text-sm font-normal tabular-nums bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all">
+                        </div>
+                    </label>
+
+                    <label class="flex flex-col gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        <span>Category</span>
+                        <select id="category" name="category"
+                                class="w-full px-3.5 py-2.5 rounded-xl text-sm font-normal bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all">
+                            <option value="Food">Food</option>
+                            <option value="Travel">Travel</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </label>
+
+                    <label class="flex flex-col gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        <span>Date</span>
+                        <input id="date" name="date" type="date"
+                               class="w-full px-3.5 py-2.5 rounded-xl text-sm font-normal bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all">
+                    </label>
+
+                    <div class="sm:col-span-2 pt-1">
+                        <button id="submit-btn" type="submit"
+                                class="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 shadow-md shadow-brand-600/20 hover:shadow-lg hover:shadow-brand-600/30 transition-all active:scale-[0.99]">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                            </svg>
+                            <span>Add Expense</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Inline Error Alert Box (Preserving #error ID & role="alert") -->
+            <div id="error" role="alert" aria-live="assertive"
+                 class="hidden mt-4 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/80 text-rose-700 dark:text-rose-300 px-4 py-3 text-xs sm:text-sm">
+            </div>
+        </section>
+
+        <!-- Right: Spending Breakdown Chart Card (5 cols) -->
+        <section aria-label="Category Spending Breakdown" class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900 dark:text-white">Category Breakdown</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Distribution of displayed expenses</p>
+                    </div>
+                    <span class="text-xs font-medium px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">INR (₹)</span>
+                </div>
+
+                <!-- Donut SVG + Center Label -->
+                <div class="flex items-center justify-center my-4 relative">
+                    <svg class="w-44 h-44 -rotate-90 transform" viewBox="0 0 120 120" aria-hidden="true">
+                        <!-- Background Track -->
+                        <circle cx="60" cy="60" r="46" fill="transparent" stroke="currentColor" stroke-width="14" class="text-slate-100 dark:text-slate-800" />
+                        <!-- Food Segment (Orange) -->
+                        <circle id="ring-food" cx="60" cy="60" r="46" fill="transparent" stroke="#f97316" stroke-width="14" stroke-linecap="butt"
+                                stroke-dasharray="0 289.03" stroke-dashoffset="0" class="donut-segment" />
+                        <!-- Travel Segment (Sky Blue) -->
+                        <circle id="ring-travel" cx="60" cy="60" r="46" fill="transparent" stroke="#0ea5e9" stroke-width="14" stroke-linecap="butt"
+                                stroke-dasharray="0 289.03" stroke-dashoffset="0" class="donut-segment" />
+                        <!-- Other Segment (Purple) -->
+                        <circle id="ring-other" cx="60" cy="60" r="46" fill="transparent" stroke="#a855f7" stroke-width="14" stroke-linecap="butt"
+                                stroke-dasharray="0 289.03" stroke-dashoffset="0" class="donut-segment" />
+                    </svg>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                        <span class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Share</span>
+                        <span id="donut-center-label" class="text-sm font-extrabold text-slate-800 dark:text-slate-100 mt-0.5">100%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Category Progress Bars Legend -->
+            <div class="space-y-3 pt-2">
+                <!-- Food -->
+                <div>
+                    <div class="flex items-center justify-between text-xs mb-1">
+              <span class="flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-200">
+                <span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>
+                Food
+              </span>
+                        <span class="tabular-nums text-slate-600 dark:text-slate-300 font-medium">
+                <span id="stat-food-amt">₹0.00</span>
+                <span id="stat-food-pct" class="text-slate-400 ml-1">(0%)</span>
+              </span>
+                    </div>
+                    <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                        <div id="bar-food" class="h-full bg-orange-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Travel -->
+                <div>
+                    <div class="flex items-center justify-between text-xs mb-1">
+              <span class="flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-200">
+                <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
+                Travel
+              </span>
+                        <span class="tabular-nums text-slate-600 dark:text-slate-300 font-medium">
+                <span id="stat-travel-amt">₹0.00</span>
+                <span id="stat-travel-pct" class="text-slate-400 ml-1">(0%)</span>
+              </span>
+                    </div>
+                    <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                        <div id="bar-travel" class="h-full bg-sky-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Other -->
+                <div>
+                    <div class="flex items-center justify-between text-xs mb-1">
+              <span class="flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-200">
+                <span class="w-2.5 h-2.5 rounded-full bg-purple-500"></span>
+                Other
+              </span>
+                        <span class="tabular-nums text-slate-600 dark:text-slate-300 font-medium">
+                <span id="stat-other-amt">₹0.00</span>
+                <span id="stat-other-pct" class="text-slate-400 ml-1">(0%)</span>
+              </span>
+                    </div>
+                    <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                        <div id="bar-other" class="h-full bg-purple-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- 3. Expense Ledger / Transactions Table Card -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+        <!-- Toolbar: Category Filter Pills + Search + Sort -->
+        <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <!-- Category Filter Pills (Preserving .filters, data-filter, aria-pressed) -->
+            <div class="filters inline-flex flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-slate-800/90 p-1 rounded-xl self-start" role="group" aria-label="Category filter">
+                <button type="button" data-filter="All" aria-pressed="true"
+                        class="filter-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all">
+                    All
+                </button>
+                <button type="button" data-filter="Food" aria-pressed="false"
+                        class="filter-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all">
+                    Food
+                </button>
+                <button type="button" data-filter="Travel" aria-pressed="false"
+                        class="filter-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all">
+                    Travel
+                </button>
+                <button type="button" data-filter="Other" aria-pressed="false"
+                        class="filter-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all">
+                    Other
+                </button>
+            </div>
+
+            <!-- Right Toolbar: Instant Search & Sort -->
+            <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+                <!-- Search Input -->
+                <div class="relative flex-1 sm:w-56">
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                    </svg>
+                    <input id="search-input" type="search" placeholder="Search title..." aria-label="Search expenses"
+                           class="w-full pl-9 pr-3 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all">
+                </div>
+
+                <!-- Sort Select -->
+                <select id="sort-select" aria-label="Sort expenses"
+                        class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all">
+                    <option value="newest">Newest First</option>
+                    <option value="oldest">Oldest First</option>
+                    <option value="highest">Highest Amount</option>
+                    <option value="lowest">Lowest Amount</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Responsive Table Wrapper -->
+        <div class="overflow-x-auto">
+            <table class="w-full border-collapse text-left">
+                <thead>
+                <tr class="bg-slate-50/70 dark:bg-slate-800/40 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th class="py-3.5 px-5">Date</th>
+                    <th class="py-3.5 px-4">Title</th>
+                    <th class="py-3.5 px-4">Category</th>
+                    <th class="py-3.5 px-4 text-right">Amount (INR)</th>
+                    <th class="py-3.5 px-5 text-right w-24">Action</th>
+                </tr>
+                </thead>
+                <tbody id="rows" class="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
+                <!-- Rows injected dynamically -->
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+</main>
+
+<!-- Toast Notification Container -->
+<div id="toast-container" aria-live="polite" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 pointer-events-none"></div>
+
+<script>
+    const API = '/api/expenses';
+    const STORAGE_KEY = 'expense_tracker_demo_v1';
+    let currentFilter = 'All';
+    let searchQuery = '';
+    let sortOrder = 'newest';
+    let useDemoFallback = false;
+    let lastPayload = { total: '0.00', category: 'All', expenses: [] };
+    let previousTotalNumber = 0;
+
+    const $ = (id) => document.getElementById(id);
+
+    // =========================================================================
+    // 1. Theme Management (Auto system preference + manual toggle)
+    // =========================================================================
+    function initTheme() {
+      const savedTheme = localStorage.getItem('expense_theme');
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const isDark = savedTheme ? savedTheme === 'dark' : prefersDark;
+      applyTheme(isDark);
+    }
+
+    function applyTheme(isDark) {
+      document.documentElement.classList.toggle('dark', isDark);
+      $('icon-sun').classList.toggle('hidden', !isDark);
+      $('icon-moon').classList.toggle('hidden', isDark);
+    }
+
+    $('theme-toggle').addEventListener('click', () => {
+      const isDark = !document.documentElement.classList.contains('dark');
+      localStorage.setItem('expense_theme', isDark ? 'dark' : 'light');
+      applyTheme(isDark);
+    });
+
+    // =========================================================================
+    // 2. Date & Formatting Helpers
+    // =========================================================================
+    function todayIso() {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    }
+
+    function formatDisplayDate(isoStr) {
+      if (!isoStr) return '';
+      const parts = isoStr.split('-');
+      if (parts.length !== 3) return isoStr;
+      const dateObj = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      if (isNaN(dateObj.getTime())) return isoStr;
+      return dateObj.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+
+    function formatINR(num) {
+      return Number(num || 0).toLocaleString('en-IN', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    // Animated number counter for Total KPI
+    function animateTotalValue(targetStr) {
+      const el = $('total');
+      const target = parseFloat(String(targetStr).replace(/,/g, '')) || 0;
+      const start = previousTotalNumber;
+      previousTotalNumber = target;
+
+      if (Math.abs(target - start) < 0.01) {
+        el.textContent = '₹' + formatINR(target);
+        return;
+      }
+
+      const duration = 420;
+      const startTime = performance.now();
+
+      function step(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        // Ease-out cubic
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const current = start + (target - start) * eased;
+        el.textContent = '₹' + formatINR(current);
+        if (progress < 1) {
+          requestAnimationFrame(step);
+        } else {
+          el.textContent = '₹' + formatINR(target);
+        }
+      }
+      requestAnimationFrame(step);
+    }
+
+    // =========================================================================
+    // 3. Toast Feedback & Inline Error Handling
+    // =========================================================================
+    function showToast(message, type = 'success') {
+      const container = $('toast-container');
+      const toast = document.createElement('div');
+      const isSuccess = type === 'success';
+
+      toast.className = `animate-toast pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-medium backdrop-blur-md ${
+        isSuccess
+          ? 'bg-slate-900/95 dark:bg-slate-800/95 text-white border-slate-700'
+          : 'bg-rose-600 text-white border-rose-500'
+      }`;
+
+      const icon = isSuccess
+        ? `<svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>`
+        : `<svg class="w-4 h-4 text-white shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"/></svg>`;
+
+      toast.innerHTML = `${icon}<span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        toast.style.transition = 'all 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 2800);
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    function showErrors(messages) {
+      const box = $('error');
+      box.replaceChildren();
+      if (!messages || messages.length === 0) {
+        box.classList.add('hidden');
+        box.style.display = 'none';
+        return;
+      }
+      const ul = document.createElement('ul');
+      ul.className = 'list-disc pl-5 space-y-1';
+      messages.forEach((m) => {
+        const li = document.createElement('li');
+        li.textContent = m;
+        ul.appendChild(li);
+      });
+      box.appendChild(ul);
+      box.classList.remove('hidden');
+      box.style.display = 'block';
+    }
+
+    async function readErrors(res) {
+      try {
+        const body = await res.json();
+        if (body && Array.isArray(body.errors)) return body.errors;
+      } catch (e) { /* fall through */ }
+      return ['Request failed (HTTP ' + res.status + ').'];
+    }
+
+    // =========================================================================
+    // 4. Connection Status Badge & Seamless Local Demo Mode Fallback
+    // =========================================================================
+    function setConnectionStatus(isLive) {
+      const dot = $('connection-dot');
+      const text = $('connection-text');
+      const badge = $('connection-badge');
+      if (isLive) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        text.textContent = 'Live API';
+        badge.title = 'Connected to /api/expenses backend';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        text.textContent = 'Local Demo Mode';
+        badge.title = 'Backend unreachable — using browser localStorage seamlessly';
+      }
+    }
+
+    function getDemoStore() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) { /* ignore */ }
+      const seed = [
+        { id: 'demo-1', date: todayIso(), title: 'Lunch at Spice Kitchen', category: 'Food', amount: 340.00 },
+        { id: 'demo-2', date: todayIso(), title: 'Metro & Auto Commute', category: 'Travel', amount: 185.50 },
+        { id: 'demo-3', date: todayIso(), title: 'Cloud Storage & Notebook', category: 'Other', amount: 499.00 }
+      ];
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+      return seed;
+    }
+
+    function saveDemoStore(items) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    }
+
+    function demoFetchExpenses(category) {
+      const all = getDemoStore();
+      const filtered = category === 'All' ? all : all.filter((e) => e.category === category);
+      const sum = filtered.reduce((acc, item) => acc + Number(item.amount), 0);
+      return {
+        total: sum.toFixed(2),
+        category,
+        expenses: filtered
+      };
+    }
+
+    function demoCreateExpense(payload) {
+      const errors = [];
+      const title = String(payload.title || '').trim();
+      const amountNum = Number(payload.amount);
+      const category = String(payload.category || '');
+      const date = String(payload.date || '');
+
+      if (!title) errors.push('Title is required.');
+      if (!payload.amount || isNaN(amountNum) || amountNum <= 0) errors.push('Amount must be a positive number.');
+      if (!['Food', 'Travel', 'Other'].includes(category)) errors.push('Category must be Food, Travel, or Other.');
+      if (!date) errors.push('Date is required.');
+
+      if (errors.length > 0) return { ok: false, errors };
+
+      const all = getDemoStore();
+      all.unshift({
+        id: 'demo-' + Date.now(),
+        title,
+        amount: Number(amountNum.toFixed(2)),
+        category,
+        date
+      });
+      saveDemoStore(all);
+      return { ok: true };
+    }
+
+    function demoDeleteExpense(id) {
+      const all = getDemoStore().filter((e) => String(e.id) !== String(id));
+      saveDemoStore(all);
+    }
+
+    // =========================================================================
+    // 5. Category Badges, KPI Updates & Donut Chart Rendering
+    // =========================================================================
+    function createCategoryBadge(cat) {
+      const span = document.createElement('span');
+      const configs = {
+        Food: {
+          classes: 'bg-orange-50 text-orange-700 border-orange-200/70 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/30',
+          icon: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8.25v-1.5m0 1.5c-1.355 0-2.697.056-4.024.166C6.845 8.51 6 9.473 6 10.608v2.513m6-4.871c1.355 0 2.697.056 4.024.166C17.155 8.51 18 9.473 18 10.608v2.513M15 8.25v-1.5m-6 1.5v-1.5m12 9.75-1.5.75a3.354 3.354 0 0 1-3 0 3.354 3.354 0 0 0-3 0 3.354 3.354 0 0 1-3 0 3.354 3.354 0 0 0-3 0 3.354 3.354 0 0 1-3 0L3 16.5m15-3.379a48.474 48.474 0 0 0-6-.371c-2.032 0-4.034.126-6 .371m12 0c.39.049.777.102 1.163.16 1.07.16 1.837 1.094 1.837 2.175v5.169c0 .621-.504 1.125-1.125 1.125H4.125A1.125 1.125 0 0 1 3 20.625v-5.17c0-1.08.768-2.014 1.837-2.174A47.78 47.78 0 0 1 6 13.12"/></svg>`
+        },
+        Travel: {
+          classes: 'bg-sky-50 text-sky-700 border-sky-200/70 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30',
+          icon: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 12 3.269 3.125A59.769 59.769 0 0 1 21.485 12 59.768 59.768 0 0 1 3.27 20.875L5.999 12Zm0 0h7.5"/></svg>`
+        },
+        Other: {
+          classes: 'bg-purple-50 text-purple-700 border-purple-200/70 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/30',
+          icon: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 0 0 3 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 0 0 5.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 0 0 9.568 3Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6Z"/></svg>`
+        }
+      };
+
+      const cfg = configs[cat] || configs.Other;
+      span.className = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${cfg.classes}`;
+      span.innerHTML = `${cfg.icon}<span>${escapeHtml(cat)}</span>`;
+      return span;
+    }
+
+    function updateAnalytics(expenses, serverTotal, categoryLabel) {
+      $('total-label').textContent = categoryLabel;
+      animateTotalValue(serverTotal);
+
+      const count = expenses.length;
+      const numericTotal = expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+      const avg = count > 0 ? numericTotal / count : 0;
+
+      $('kpi-count').textContent = String(count);
+      $('kpi-avg').textContent = '₹' + formatINR(avg);
+
+      // Breakdown per category
+      const totalsByCat = { Food: 0, Travel: 0, Other: 0 };
+      expenses.forEach((e) => {
+        if (totalsByCat[e.category] !== undefined) {
+          totalsByCat[e.category] += Number(e.amount || 0);
+        } else {
+          totalsByCat.Other += Number(e.amount || 0);
+        }
+      });
+
+      // Top category
+      let topCat = '—';
+      let topVal = 0;
+      Object.entries(totalsByCat).forEach(([cat, val]) => {
+        if (val > topVal) {
+          topVal = val;
+          topCat = cat;
+        }
+      });
+
+      $('kpi-top-cat').textContent = topCat;
+      if (topVal > 0 && numericTotal > 0) {
+        const share = Math.round((topVal / numericTotal) * 100);
+        $('kpi-top-sub').textContent = `₹${formatINR(topVal)} (${share}% of view)`;
+      } else {
+        $('kpi-top-sub').textContent = 'Highest share of spend';
+      }
+
+      // Update Donut Chart (Circumference = 2 * PI * 46 ≈ 289.03)
+      const C = 289.03;
+      const foodPct = numericTotal > 0 ? (totalsByCat.Food / numericTotal) : 0;
+      const travelPct = numericTotal > 0 ? (totalsByCat.Travel / numericTotal) : 0;
+      const otherPct = numericTotal > 0 ? (totalsByCat.Other / numericTotal) : 0;
+
+      const foodLen = foodPct * C;
+      const travelLen = travelPct * C;
+      const otherLen = otherPct * C;
+
+      $('ring-food').setAttribute('stroke-dasharray', `${foodLen} ${C}`);
+      $('ring-food').setAttribute('stroke-dashoffset', '0');
+
+      $('ring-travel').setAttribute('stroke-dasharray', `${travelLen} ${C}`);
+      $('ring-travel').setAttribute('stroke-dashoffset', String(-foodLen));
+
+      $('ring-other').setAttribute('stroke-dasharray', `${otherLen} ${C}`);
+      $('ring-other').setAttribute('stroke-dashoffset', String(-(foodLen + travelLen)));
+
+      $('donut-center-label').textContent = numericTotal > 0 ? `${count} item${count === 1 ? '' : 's'}` : 'No data';
+
+      // Update horizontal breakdown bars
+      const updateBar = (key, amt, pctFloat) => {
+        const pct = Math.round(pctFloat * 100);
+        $(`stat-${key}-amt`).textContent = '₹' + formatINR(amt);
+        $(`stat-${key}-pct`).textContent = `(${pct}%)`;
+        $(`bar-${key}`).style.width = `${pct}%`;
+      };
+
+      updateBar('food', totalsByCat.Food, foodPct);
+      updateBar('travel', totalsByCat.Travel, travelPct);
+      updateBar('other', totalsByCat.Other, otherPct);
+    }
+
+    // =========================================================================
+    // 6. Table Rendering with Search, Sort & Animations
+    // =========================================================================
+    function getFilteredAndSortedExpenses(expenses) {
+      let list = [...expenses];
+
+      if (searchQuery.trim()) {
+        const q = searchQuery.trim().toLowerCase();
+        list = list.filter(
+          (e) =>
+            String(e.title).toLowerCase().includes(q) ||
+            String(e.category).toLowerCase().includes(q) ||
+            String(e.date).includes(q)
+        );
+      }
+
+      list.sort((a, b) => {
+        if (sortOrder === 'highest') return Number(b.amount) - Number(a.amount);
+        if (sortOrder === 'lowest') return Number(a.amount) - Number(b.amount);
+        if (sortOrder === 'oldest') return String(a.date).localeCompare(String(b.date));
+        // Default: newest first
+        return String(b.date).localeCompare(String(a.date));
+      });
+
+      return list;
+    }
+
+    function render(data) {
+      lastPayload = data;
+      updateAnalytics(data.expenses, data.total, data.category);
+
+      const visibleExpenses = getFilteredAndSortedExpenses(data.expenses);
+      const tbody = $('rows');
+      tbody.replaceChildren();
+
+      if (visibleExpenses.length === 0) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 5;
+        td.className = 'py-14 px-4 text-center';
+        td.innerHTML = `
+          <div class="flex flex-col items-center justify-center max-w-xs mx-auto">
+            <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mb-3">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 13.5h3.86a2.25 2.25 0 0 1 2.012 1.244l.256.512a2.25 2.25 0 0 0 2.013 1.244h3.218a2.25 2.25 0 0 0 2.013-1.244l.256-.512a2.25 2.25 0 0 1 2.013-1.244h3.859m-19.5.338V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18v-4.162c0-.224-.034-.447-.1-.661L19.24 5.338a2.25 2.25 0 0 0-2.15-1.588H6.911a2.25 2.25 0 0 0-2.15 1.588L2.35 13.177a2.25 2.25 0 0 0-.1.661Z" />
+              </svg>
+            </div>
+            <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">No expenses to show</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              ${searchQuery ? 'Try clearing your search query or switching category filters.' : 'Add your first expense above to start tracking.'}
+            </p>
+          </div>
+        `;
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      visibleExpenses.forEach((e, idx) => {
+        const tr = document.createElement('tr');
+        tr.className = 'animate-row-enter hover:bg-slate-50/90 dark:hover:bg-slate-800/50 transition-colors group';
+        tr.style.animationDelay = `${Math.min(idx * 30, 240)}ms`;
+
+        // Date cell
+        const dateTd = document.createElement('td');
+        dateTd.className = 'py-3.5 px-5 whitespace-nowrap text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium';
+        dateTd.textContent = formatDisplayDate(e.date);
+        tr.appendChild(dateTd);
+
+        // Title cell
+        const titleTd = document.createElement('td');
+        titleTd.className = 'py-3.5 px-4 font-semibold text-slate-800 dark:text-slate-100';
+        titleTd.textContent = e.title;
+        tr.appendChild(titleTd);
+
+        // Category cell
+        const catTd = document.createElement('td');
+        catTd.className = 'py-3.5 px-4 whitespace-nowrap';
+        catTd.appendChild(createCategoryBadge(e.category));
+        tr.appendChild(catTd);
+
+        // Amount cell
+        const amtTd = document.createElement('td');
+        amtTd.className = 'py-3.5 px-4 text-right font-bold tabular-nums text-slate-900 dark:text-white whitespace-nowrap';
+        amtTd.textContent = '₹' + Number(e.amount).toFixed(2);
+        tr.appendChild(amtTd);
+
+        // Delete button cell
+        const actTd = document.createElement('td');
+        actTd.className = 'py-3.5 px-5 text-right whitespace-nowrap';
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 border border-transparent hover:border-rose-200 dark:hover:border-rose-500/30 transition-all active:scale-95';
+        del.setAttribute('aria-label', 'Delete ' + e.title);
+        del.innerHTML = `
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+          </svg>
+          <span>Delete</span>
+        `;
+        del.addEventListener('click', () => deleteExpense(e.id, tr));
+        actTd.appendChild(del);
+        tr.appendChild(actTd);
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    // =========================================================================
+    // 7. API Actions (GET, POST, DELETE) with Seamless Offline Fallback
+    // =========================================================================
+    async function load() {
+      if (useDemoFallback) {
+        render(demoFetchExpenses(currentFilter));
+        return;
+      }
+
+      try {
+        const res = await fetch(API + '?category=' + encodeURIComponent(currentFilter));
+        if (!res.ok) {
+          // If running standalone without a backend server (e.g. 404/405), switch to demo mode smoothly
+          if (res.status === 404 || res.status === 405) {
+            useDemoFallback = true;
+            setConnectionStatus(false);
+            render(demoFetchExpenses(currentFilter));
+            return;
+          }
+          showErrors(await readErrors(res));
+          return;
+        }
+        setConnectionStatus(true);
+        render(await res.json());
+      } catch (e) {
+        useDemoFallback = true;
+        setConnectionStatus(false);
+        render(demoFetchExpenses(currentFilter));
+      }
+    }
+
+    async function deleteExpense(id, rowEl) {
+      showErrors([]);
+      if (rowEl) rowEl.classList.add('animate-row-exit');
+
+      if (useDemoFallback) {
+        setTimeout(() => {
+          demoDeleteExpense(id);
+          showToast('Expense deleted');
+          load();
+        }, 200);
+        return;
+      }
+
+      try {
+        const res = await fetch(API + '/' + encodeURIComponent(id), { method: 'DELETE' });
+        if (!res.ok && res.status !== 404) {
+          if (rowEl) rowEl.classList.remove('animate-row-exit');
+          showErrors(await readErrors(res));
+          return;
+        }
+        showToast('Expense deleted');
+        await load();
+      } catch (e) {
+        if (rowEl) rowEl.classList.remove('animate-row-exit');
+        showErrors(['Could not reach the server.']);
+      }
+    }
+
+    $('expense-form').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      showErrors([]);
+
+      const payload = {
+        title: $('title').value,
+        amount: $('amount').value,
+        category: $('category').value,
+        date: $('date').value
+      };
+
+      if (useDemoFallback) {
+        const result = demoCreateExpense(payload);
+        if (!result.ok) {
+          showErrors(result.errors);
+          return;
+        }
+        $('title').value = '';
+        $('amount').value = '';
+        $('title').focus();
+        showToast('Expense added');
+        await load();
+        return;
+      }
+
+      try {
+        const res = await fetch(API, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) {
+          showErrors(await readErrors(res));
+          return;
+        }
+        $('title').value = '';
+        $('amount').value = '';
+        $('title').focus();
+        showToast('Expense added');
+        await load();
+      } catch (e) {
+        showErrors(['Could not reach the server.']);
+      }
+    });
+
+    // =========================================================================
+    // 8. Interactive UI Event Listeners (Filters, Presets, Search, Sort, CSV)
+    // =========================================================================
+    function updateFilterPillStyles() {
+      document.querySelectorAll('.filters button').forEach((btn) => {
+        const isSelected = btn.getAttribute('aria-pressed') === 'true';
+        if (isSelected) {
+          btn.className = 'filter-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white dark:bg-slate-900 text-brand-600 dark:text-brand-400 shadow-sm transition-all';
+        } else {
+          btn.className = 'filter-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all';
+        }
+      });
+    }
+
+    document.querySelectorAll('.filters button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentFilter = btn.dataset.filter;
+        document.querySelectorAll('.filters button')
+          .forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        updateFilterPillStyles();
+        showErrors([]);
+        load();
+      });
+    });
+
+    // Quick-fill preset chips
+    document.querySelectorAll('.preset-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        $('title').value = chip.dataset.presetTitle;
+        $('amount').value = chip.dataset.presetAmount;
+        $('category').value = chip.dataset.presetCat;
+        if (!$('date').value) $('date').value = todayIso();
+        showErrors([]);
+        $('amount').focus();
+      });
+    });
+
+    // Instant client-side search & sort
+    $('search-input').addEventListener('input', (e) => {
+      searchQuery = e.target.value;
+      render(lastPayload);
+    });
+
+    $('sort-select').addEventListener('change', (e) => {
+      sortOrder = e.target.value;
+      render(lastPayload);
+    });
+
+    // Export visible expenses to CSV
+    $('export-csv-btn').addEventListener('click', () => {
+      const visible = getFilteredAndSortedExpenses(lastPayload.expenses || []);
+      if (visible.length === 0) {
+        showToast('No expenses available to export', 'error');
+        return;
+      }
+
+      const headers = ['Date', 'Title', 'Category', 'Amount (INR)'];
+      const rows = visible.map((e) => [
+        `"${String(e.date).replace(/"/g, '""')}"`,
+        `"${String(e.title).replace(/"/g, '""')}"`,
+        `"${String(e.category).replace(/"/g, '""')}"`,
+        Number(e.amount).toFixed(2)
+      ]);
+
+      const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `expenses-${currentFilter.toLowerCase()}-${todayIso()}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast('Exported ' + visible.length + ' expenses to CSV');
+    });
+
+    // Initialize App
+    initTheme();
+    updateFilterPillStyles();
+    $('date').value = todayIso();
+    load();
+</script>
+</body>
+</html>
