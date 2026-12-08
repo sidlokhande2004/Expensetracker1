@@ -18,19 +18,7 @@ Open http://localhost:8080
 Data is stored in `data/expenses.json` (relative to the directory you start the app from; created automatically).
 Change the location with `--expense.storage.file=/path/to/expenses.json` or in `application.properties`.
 
-## Run tests
-```bash
-mvn test
-```
-- `ExpenseApiTest` – the acceptance scenario (300.00 / 250.00 / delete Lunch → 150.00 / All → 200.00 / amount -10 rejected) plus validation cases, via MockMvc.
-- `ExpenseRepositoryPersistenceTest` – simulates a restart by re-opening the same JSON file.
 
-## API
-| Method | Route | Description |
-|---|---|---|
-| GET | `/api/expenses?category=All\|Food\|Travel\|Other` | Returns `{expenses, total, category, currency}`. `total` is the sum of the returned (visible) expenses as a string with two decimals, e.g. `"250.00"`. |
-| POST | `/api/expenses` | Body: `{"title","amount","category","date"}`. `201` with the created expense (server-generated UUID `id`), or `400` with `{"errors":[...]}`. |
-| DELETE | `/api/expenses/{id}` | `204` on success, `404` if unknown. |
 
 ## Validation (server side, the UI just displays the messages)
 - Title: required, not blank, max 100 characters (trimmed).
@@ -39,11 +27,6 @@ mvn test
 - Date: required, strict `YYYY-MM-DD` and a real calendar date (`2025-02-30` is rejected).
 - On any validation error nothing is saved and the UI keeps the previous list and total.
 
-## Design notes
-- Money is handled with `BigDecimal` (never `double`), stored with scale 2. The total is calculated on the server from the filtered list, so the UI always shows exactly what the backend considers visible.
-- `ExpenseRepository` keeps the list in memory, and rewrites the JSON file (temp file + move) after each add/delete, so a crash can't leave a half-written file. Methods are `synchronized` (single-instance app, no database needed).
-- Layers: `ExpenseController` (HTTP) → `ExpenseService` (validation, filtering, totals) → `ExpenseRepository` (JSON file). `ApiExceptionHandler` maps errors to 400/404 JSON.
-- Amount is deserialised as a `JsonNode` so inputs like `"abc"` or `10.999` give a clear message instead of a generic parse error.
 
 ## Manual verification steps
 1. Add Lunch / 100 / Food, Bus / 50 / Travel, Dinner / 150 / Food (any valid dates). All = ₹300.00, Food = ₹250.00.
